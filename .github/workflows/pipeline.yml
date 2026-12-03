@@ -314,7 +314,7 @@ jobs:
             --only adiariocr alajuelitasoy buzonderodrigo guanacastealaaltura \
                    miprensacr radiolapampa radiopuertotv tvsur \
                    ustedseinforma elcolectivo506 elmundocr el_jilguero \
-                   elmonitorcr periodicomensaje \
+                   periodicomensaje \
             --workers 8 \
             --skip-health \
             ${{ github.event.inputs.test_mode == 'true' && '--test' || '' }}

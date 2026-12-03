@@ -116,4 +116,5 @@ PAUSED_SCRAPERS: dict[str, str] = {
     "rumboeconomico": "Timeouts constantes en el runner (348 en 4 corridas) y sin notas nuevas desde el 5/10",
     "enlamira":       "El sitio no responde (conexión rechazada) de forma intermitente",
     "costaricastar":  "Corpus completo (17,566 notas) y el sitio no publica desde 2022",
+    "elmonitorcr":    "El sitio no responde (portada sin respuesta en 15 s, API de WordPress con 404 el 2026-12-03); última nota en la base: 2026-11-01. No escribe CSV y el adaptador lo cuenta como error",
 }

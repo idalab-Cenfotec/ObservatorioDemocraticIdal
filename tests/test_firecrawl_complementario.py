@@ -49,6 +49,38 @@ class TestLimpiarMarkdown(unittest.TestCase):
         self.assertEqual(fc.limpiar_markdown("Menú\n\nCompartir"), "")
         self.assertEqual(fc.limpiar_markdown(None), "")
 
+    def test_conserva_la_cita_destacada_sin_el_marcador(self):
+        # Así llega una cita destacada de Acontecer en el markdown de Firecrawl.
+        md = ("La mandataria calificó como «vergonzosa y aberrante» una entrevista reciente.\n\n"
+              "> «Todos tenemos que regirnos por principios de ética en nuestra función»\n\n"
+              "La presidenta sostuvo que el fiscal general ha acosado a su equipo.")
+        t = fc.limpiar_markdown(md)
+        self.assertIn("«Todos tenemos que regirnos por principios de ética en nuestra función»", t)
+        self.assertNotIn(">", t)
+
+    def test_quita_el_bloque_de_video_incrustado(self):
+        # "ShortHorizontal" + miniatura + "Ver en YouTube" es el reproductor, no texto de la nota.
+        md = ("La presidenta sostuvo que el fiscal general ha acosado a integrantes de su equipo.\n\n"
+              "ShortHorizontal\n\n![miniatura](https://x.cr/i.jpg)\n\n[Ver en YouTube](https://youtu.be/x)\n\n"
+              "## Críticas por declaraciones sobre compras públicas\n\n"
+              "La mandataria vinculó esas declaraciones con la gestión del AyA.")
+        t = fc.limpiar_markdown(md)
+        self.assertNotIn("ShortHorizontal", t)
+        self.assertNotIn("YouTube", t)
+        self.assertIn("Críticas por declaraciones sobre compras públicas", t)   # el subtítulo sí se conserva
+
+    def test_no_borra_frases_que_solo_contienen_la_palabra_horizontal(self):
+        t = fc.limpiar_markdown("La línea horizontal del gráfico muestra la caída del tipo de cambio en el año.")
+        self.assertIn("línea horizontal", t)
+
+
+class TestSelectoresAcontecer(unittest.TestCase):
+    def test_conserva_las_citas_destacadas_y_excluye_su_firma(self):
+        ex = fc.AcontecerFirecrawlScraper.EXCLUIR
+        self.assertNotIn("figure", ex)                          # "figure" a secas borraría las citas
+        self.assertIn("figure:not(.nv2-cita-destacada)", ex)    # sigue fuera el resto de figuras (fotos)
+        self.assertIn("figcaption", ex)                         # la firma de la cita
+
 
 class TestFechaCR(unittest.TestCase):
     def test_utc_a_hora_de_costa_rica(self):

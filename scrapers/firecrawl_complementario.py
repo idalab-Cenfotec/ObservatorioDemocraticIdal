@@ -42,7 +42,11 @@ _ENLACE = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 _ENCABEZADO = re.compile(r"^#+\s*", re.M)
 _ESCAPE = re.compile(r"\\([_.*-])")
 _ENFASIS = re.compile(r"(^|[\s(«\"“])[_*]([^_*\n]+)[_*](?=[\s.,;:)»\"”]|$)", re.M)
-_RUIDO = re.compile(r"^(Continuar leyendo|Etiquetas)", re.I)
+# "ShortHorizontal" es la etiqueta del reproductor de video incrustado de Acontecer (junto a su miniatura
+# y "Ver en YouTube"): no es texto de la nota.
+_RUIDO = re.compile(r"^(Continuar leyendo|Etiquetas|Ver en YouTube\s*$|[A-Za-z]+(Horizontal|Vertical)\s*$)", re.I)
+# Marcador de cita en bloque del markdown: queda la frase, sin el ">".
+_CITA = re.compile(r"^>\s?", re.M)
 _SECCION_EDITORIAL = re.compile(r"^destacadas?$", re.I)
 
 
@@ -64,6 +68,7 @@ def limpiar_markdown(md: str) -> str:
     t = _IMAGEN.sub("", md or "")
     t = _ENLACE.sub(r"\1", t)
     t = _ENCABEZADO.sub("", t)
+    t = _CITA.sub("", t)
     t = t.replace("**", "").replace("__", "")
     t = _ESCAPE.sub(r"\1", t)
     t = _ENFASIS.sub(r"\1\2", t)
@@ -293,5 +298,7 @@ class AcontecerFirecrawlScraper(FirecrawlScraper):
     # .nv2-article-body completo (no "p"): con "p" Firecrawl deja solo párrafos y las exclusiones
     # por contenedor ya no encuentran nada que quitar (se colaban anuncios y titulares relacionados).
     INCLUIR = [".nv2-article-body"]
+    # Las citas textuales destacadas son <figure class="nv2-cita-destacada"> y no se repiten en el cuerpo:
+    # se conservan (la frase va en un blockquote); su firma es un figcaption y sigue excluida.
     EXCLUIR = [".nv2-lea-mas-wrap", ".nv2-topic-links", ".nv2-paute-inline", ".nv2-author-card",
-               "figcaption", "figure", "aside", "script", "style"]
+               "figcaption", "figure:not(.nv2-cita-destacada)", "aside", "script", "style"]

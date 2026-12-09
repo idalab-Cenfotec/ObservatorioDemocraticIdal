@@ -268,8 +268,12 @@ class NCRFirecrawlScraper(FirecrawlScraper):
     BASE_URL = "https://ncrnoticias.com"
     PATRON = re.compile(r"^https://ncrnoticias\.com/([^/?#]+)/([^/?#]+)/$")
     EXCLUIR_SEG = ("category", "author", "tag", "page", "wp-content", "nosotros", "anunciese")
-    INCLUIR = [".td-post-content p"]
-    EXCLUIR = [".td-a-ad", "figure", "figcaption", "[class*=share]", "[class*=related]"]
+    # Contenedor completo (no "p"): con ".td-post-content p" se perdían los subtítulos, y con una lista
+    # p + h2 + h3 Firecrawl los devuelve al final, fuera de su lugar. Verificado en vivo: texto y
+    # subtítulos salen en orden y sin ruido.
+    INCLUIR = [".td-post-content"]
+    EXCLUIR = [".td-a-ad", "figure", "figcaption", "[class*=share]", "[class*=related]",
+               "script", "style", "aside", "iframe", "ins"]
     SECCION_META = "article:section"
     TITULO_SUFIJO = re.compile(r"\s+-\s+NCR Noticias.*$")
 
@@ -285,8 +289,9 @@ class TrivisionFirecrawlScraper(FirecrawlScraper):
         "noticias-de-salud": "Salud", "noticias-de-educacion": "Educación",
     }
     SOLO_SEG = tuple(SECCION_MAPA)     # las mismas 8 secciones que cubre scrapers/trivisioncr.py
-    INCLUIR = [".elementor-widget-theme-post-content p"]
-    EXCLUIR = ["figure", "figcaption", "[class*=share]", "[class*=related]"]
+    INCLUIR = [".elementor-widget-theme-post-content"]    # contenedor completo, como NCR y Acontecer
+    EXCLUIR = ["figure", "figcaption", "[class*=share]", "[class*=related]",
+               "script", "style", "aside", "iframe", "ins"]
 
 
 class AcontecerFirecrawlScraper(FirecrawlScraper):

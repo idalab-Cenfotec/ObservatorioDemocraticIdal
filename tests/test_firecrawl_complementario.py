@@ -82,6 +82,21 @@ class TestSelectoresAcontecer(unittest.TestCase):
         self.assertIn("figcaption", ex)                         # la firma de la cita
 
 
+class TestSubtitulosEnOrden(unittest.TestCase):
+    def test_los_tres_medios_piden_el_contenedor_completo(self):
+        # Pedir solo "p" pierde los subtítulos; pedir p + h2 + h3 los manda al final del texto.
+        for clase in (fc.NCRFirecrawlScraper, fc.TrivisionFirecrawlScraper, fc.AcontecerFirecrawlScraper):
+            with self.subTest(clase.SOURCE_NAME):
+                self.assertEqual(len(clase.INCLUIR), 1)
+                self.assertFalse(clase.INCLUIR[0].endswith((" p", " h2", " h3")))
+
+    def test_el_subtitulo_queda_donde_viene_en_el_markdown(self):
+        md = ("Primer párrafo de la nota con bastante texto para el caso.\n\n"
+              "## ¿Por qué la Sala Primera rechazó la demanda?\n\n"
+              "Uno de los elementos determinantes para resolver el caso fue otro.")
+        self.assertEqual(fc.limpiar_markdown(md).split("\n\n")[1], "¿Por qué la Sala Primera rechazó la demanda?")
+
+
 class TestFechaCR(unittest.TestCase):
     def test_utc_a_hora_de_costa_rica(self):
         self.assertEqual(fc.fecha_cr("2026-12-09T17:00:00.000Z"), "2026-12-09 11:00:00")

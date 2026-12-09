@@ -46,6 +46,12 @@ SCRAPERS_REGISTRY = {
     "ticotimes":         ("scrapers.ticotimes",         "TicoTimesScraper"),
     "trivisioncr":       ("scrapers.trivisioncr",       "TrivisionCRScraper"),
 
+    # Ingesta complementaria vía Firecrawl (SCRUM-33/34): medios que bloquean al runner (Cloudflare).
+    # Escriben la misma fuente que su scraper pausado; el CSV sale como firecrawl_<fuente>_<fecha>.csv.
+    "ncrnoticias_firecrawl":   ("scrapers.firecrawl_complementario", "NCRFirecrawlScraper"),
+    "trivisioncr_firecrawl":   ("scrapers.firecrawl_complementario", "TrivisionFirecrawlScraper"),
+    "acontecer_cr_firecrawl":  ("scrapers.firecrawl_complementario", "AcontecerFirecrawlScraper"),
+
     # Scrapers adicionales detectados en scrapers/
     "caribeactual":    ("scrapers.caribeactual_scraper", "CarribeActualScraper"),
     "presidencia":     ("scrapers.presidencia_scraper",  "PresidenciaScraper"),

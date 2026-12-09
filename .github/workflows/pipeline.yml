@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       grupo:
-        description: 'Grupo a ejecutar (1-7 o "todos")'
+        description: 'Grupo a ejecutar (1-8 o "todos")'
         required: false
         default: 'todos'
       test_mode:
@@ -412,6 +412,50 @@ jobs:
           retention-days: 7
 
   # ─────────────────────────────────────────────────────────────────
+  # GRUPO 8 — Ingesta complementaria vía Firecrawl (SCRUM-33/34)
+  # Medios que bloquean al runner (Cloudflare). No usa navegador: llama a la API de Firecrawl.
+  # Requiere el secreto FIRECRAWL_API_KEY. Su CSV entra a la consolidación como los demás.
+  # ─────────────────────────────────────────────────────────────────
+  grupo_8_firecrawl:
+    name: 'Grupo 8 — Firecrawl complementario'
+    runs-on: ubuntu-24.04
+    if: >
+      github.event_name == 'schedule' ||
+      github.event.inputs.grupo == 'todos' ||
+      github.event.inputs.grupo == '8'
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+
+      - name: Instalar dependencias Python
+        run: pip install -r requirements-legacy.txt
+
+      - name: Ejecutar scrapers
+        env:
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+          FIRECRAWL_MAX_NOTAS: '30'
+          N8N_URLS_CONOCIDAS_URL: ${{ secrets.N8N_URLS_CONOCIDAS_URL }}
+          N8N_WEBHOOK_TOKEN: ${{ secrets.N8N_WEBHOOK_TOKEN }}
+          SCRAPER_MAX_MINUTOS: '30'
+        run: |
+          python pipeline_runner.py             --only ncrnoticias_firecrawl trivisioncr_firecrawl acontecer_cr_firecrawl             --workers 1             --skip-health             ${{ github.event.inputs.test_mode == 'true' && '--test' || '' }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: output-grupo-8
+          path: |
+            output/*.csv
+            logs/*.json
+          retention-days: 7
+
+  # ─────────────────────────────────────────────────────────────────
   # CONSOLIDAR — Une todos los CSVs y actualiza el corpus maestro
   # ─────────────────────────────────────────────────────────────────
   consolidar_corpus:
@@ -425,6 +469,7 @@ jobs:
       - grupo_5_wordpress
       - grupo_6_legacy_colab_1
       - grupo_7_legacy_colab_2
+      - grupo_8_firecrawl
     if: always()
 
     steps:

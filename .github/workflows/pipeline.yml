@@ -474,7 +474,9 @@ jobs:
       - grupo_6_legacy_colab_1
       - grupo_7_legacy_colab_2
       - grupo_8_firecrawl
-    if: always()
+    # Una corrida manual con test_mode=true solo recolecta (los CSV quedan como artefacto de cada grupo):
+    # no consolida ni carga nada a PostgreSQL. Las corridas programadas no traen esa entrada y consolidan igual.
+    if: ${{ always() && github.event.inputs.test_mode != 'true' }}
 
     steps:
       - uses: actions/checkout@v4

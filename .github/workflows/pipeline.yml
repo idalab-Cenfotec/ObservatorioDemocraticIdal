@@ -444,7 +444,11 @@ jobs:
           N8N_WEBHOOK_TOKEN: ${{ secrets.N8N_WEBHOOK_TOKEN }}
           SCRAPER_MAX_MINUTOS: '30'
         run: |
-          python pipeline_runner.py             --only ncrnoticias_firecrawl trivisioncr_firecrawl acontecer_cr_firecrawl             --workers 1             --skip-health             ${{ github.event.inputs.test_mode == 'true' && '--test' || '' }}
+          python pipeline_runner.py \
+            --only ncrnoticias_firecrawl trivisioncr_firecrawl acontecer_cr_firecrawl \
+            --workers 1 \
+            --skip-health \
+            ${{ github.event.inputs.test_mode == 'true' && '--test' || '' }}
 
       - uses: actions/upload-artifact@v4
         if: always()

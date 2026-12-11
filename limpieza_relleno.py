@@ -127,6 +127,18 @@ REGLAS: dict[str, dict[str, list[re.Pattern]]] = {
     "acontecer_cr": {"cualquiera": [re.compile(
         r"\s*Apoye al periodismo independiente y objetivo que hace Acontecer\.co\.cr/?\s*con nuestras suscripciones "
         r"solidarias", _I)]},
+    "ncrnoticias": {
+        # Cierre de varias notas: lista de las fuentes que consultó ("- Teletica, martes 8 de diciembre, 4:25 p. m.:
+        # https://..."). Son enlaces y nombres de otros medios, no parte de la noticia: contaminarían el conteo de
+        # menciones. Solo se quita si la lista llega hasta el final y cada viñeta termina en un enlace.
+        "fin": [
+            re.compile(r"(?:\s+-\s+[^\n]{1,400}?https?://\S+)+\s*$"),
+            # "Lea también: <titular de otra nota>." como último elemento. El titular es una sola frase en una línea:
+            # si después viene otra frase (texto propio de la nota), no coincide y no se recorta nada.
+            re.compile(r"\s*Lea también:(?:(?!\.\s+[A-ZÁÉÍÓÚÑ])[^\n]){1,300}$")],
+        # Lo mismo en una línea propia a medio texto (solo si el texto conserva sus saltos de línea)
+        "cualquiera": [re.compile(r"\s*Lea también:[^\n]{1,300}(?=\n)")],
+    },
     # Joomla esconde los correos con JavaScript: el scraper solo ve este aviso donde iba la dirección
     "periodicomensaje": {"reemplazar": [(re.compile(
         r"Esta dirección de correo electrónico está siendo protegida contra los robots de spam\.\s*"

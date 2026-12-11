@@ -443,6 +443,48 @@ class TestRellenoBoletinesYEnlaces(unittest.TestCase):
         texto = CUERPO.strip() + " Puede descargar su solicitud en el sitio https://pensiones.ccss.sa.cr y remitirlo por correo."
         self.assertEqual(limpiar_relleno("guanacastealaaltura", texto), texto)
 
+    # ── ncrnoticias: lista de fuentes y "Lea también" al final de la nota (notas reales del 9-10/12/2026) ──
+    NCR_FUENTES = (
+        "- Teletica, martes 8 de diciembre de 2026, 4:25 p. m.: https://www.teletica.com/sucesos/detienen-en-heredia_422671\n"
+        "- Diario Extra, martes 8 de diciembre de 2026, 2:46 p. m. (hora de Costa Rica, según metadatos): "
+        "https://www.diarioextra.com/noticia/caen-cinco-sospechosos\n"
+        "- La Nación, martes 8 de diciembre de 2026, 3:09 p. m. (solo titular y subtítulo, el texto está tras suscripción): "
+        "https://www.nacion.com/sucesos/policia-detiene-a-supuestos")
+
+    def test_ncr_quita_la_lista_de_fuentes_del_final(self):
+        base = CUERPO.strip()
+        for texto in (base + "\n" + self.NCR_FUENTES, " ".join((base + "\n" + self.NCR_FUENTES).split())):
+            self.assertEqual(limpiar_relleno("ncrnoticias", texto), base)
+
+    def test_ncr_quita_el_lea_tambien_final_y_el_de_linea_propia(self):
+        base = CUERPO.strip()
+        titular = "Lea también: Naomy Valle gana en Arizona y Francisco Calvo es campeón en Uruguay: ticos en el exterior."
+        self.assertEqual(limpiar_relleno("ncrnoticias", base + "\n" + titular), base)
+        self.assertEqual(limpiar_relleno("ncrnoticias", base + " " + titular), base)
+        # a medio texto, en su propia línea, y seguido de la lista de fuentes (caso de Paulo Londra)
+        cola = base + "\n" + titular + "\n" + self.NCR_FUENTES
+        self.assertEqual(limpiar_relleno("ncrnoticias", cola), base)
+        medio = base + "\n" + titular + "\n" + "Queen en el Melico: jueves 17 y viernes 18 de diciembre de 2026."
+        self.assertEqual(limpiar_relleno("ncrnoticias", medio), base + "\nQueen en el Melico: jueves 17 y viernes 18 de diciembre de 2026.")
+
+    def test_ncr_no_recorta_texto_propio_que_sigue_al_lea_tambien(self):
+        # Sin saltos de línea no se sabe dónde acaba el titular: si sigue otra frase, se deja todo.
+        texto = (CUERPO.strip() + " Lea también: Naomy Valle gana en Arizona y Francisco Calvo es campeón. "
+                 "La competencia concluirá el domingo 20 de diciembre en La Aurora de Heredia.")
+        self.assertEqual(limpiar_relleno("ncrnoticias", texto), texto)
+
+    def test_ncr_no_toca_enlaces_ni_viñetas_dentro_del_texto(self):
+        con_enlace = CUERPO.strip() + " Puede consultar el expediente en https://www.poder-judicial.go.cr y luego presentar su recurso."
+        self.assertEqual(limpiar_relleno("ncrnoticias", con_enlace), con_enlace)
+        # viñetas que no terminan en enlace y siguen con más texto de la nota: no se recortan
+        con_vinetas = (CUERPO.strip() + "\n- Gastos médicos asociados al embarazo.\n- Manutención de la niña.\n"
+                       "No obstante, ambas partes demandadas recurrieron la decisión ante la Sala Primera.")
+        self.assertEqual(limpiar_relleno("ncrnoticias", con_vinetas), con_vinetas)
+
+    def test_lea_tambien_de_otras_fuentes_no_se_toca(self):
+        texto = CUERPO.strip() + "\nLea también: Otro titular de una nota distinta."
+        self.assertEqual(limpiar_relleno("teletica", texto), texto)
+
 
 if __name__ == "__main__":
     unittest.main()

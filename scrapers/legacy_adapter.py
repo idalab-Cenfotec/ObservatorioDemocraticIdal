@@ -25,6 +25,12 @@ OBSERVATORIO_SCRIPT = os.path.join(PROJECT_ROOT, "scrapers", "observatorio_democ
 SUBPROCESS_TIMEOUT = 600
 TEST_MODE_LIMIT = 20
 
+# Cuánto de la salida del script se adjunta al error cuando no deja datos.
+_SALIDA_MAX_LINEAS = 15
+_SALIDA_MAX_CHARS = 1500
+# Variables de entorno cuyo valor no debe aparecer en errores, logs ni artefactos.
+_ENV_SENSIBLE = ("N8N_", "TOKEN", "KEY", "SECRET", "PASSWORD")
+
 # A CSV modified up to this many seconds before subprocess start is still
 # accepted (handles filesystem timestamp rounding / clock skew).
 _FRESHNESS_TOLERANCE_S = 10
@@ -88,6 +94,7 @@ class LegacyScraperAdapter(BaseScraper):
             os.path.basename(script_path) == "observatorio_democratico.py"
             and source_name != "observatorio_democratico"
         )
+        self._salida_script = ""
         super().__init__(output_dir=output_dir, log_dir=log_dir)
 
     def scrape(self) -> list[dict]:
@@ -103,10 +110,16 @@ class LegacyScraperAdapter(BaseScraper):
             raise RuntimeError(
                 f"No se encontró CSV de salida para '{self.SOURCE_NAME}' "
                 f"tras ejecutar el script (buscado en PROJECT_ROOT, output/ y output_dir)"
+                f"{self._salida_script}"
             )
 
         # 4. Leerlo con pandas
-        df = self._read_csv(csv_path)
+        try:
+            df = self._read_csv(csv_path)
+        except pd.errors.EmptyDataError as e:
+            raise RuntimeError(
+                f"CSV sin contenido para '{self.SOURCE_NAME}': {csv_path}{self._salida_script}"
+            ) from e
         if df.empty and self.is_wordpress and self.incremental:
             # Sitios WordPress en modo incremental: el script deja un CSV solo con
             # encabezado cuando no hay notas nuevas desde la última corrida.
@@ -116,6 +129,7 @@ class LegacyScraperAdapter(BaseScraper):
             raise RuntimeError(
                 f"CSV vacío para '{self.SOURCE_NAME}': {csv_path} — "
                 "el script corrió pero no produjo registros"
+                f"{self._salida_script}"
             )
 
         # 5. Validar que tiene el schema correcto
@@ -151,6 +165,7 @@ class LegacyScraperAdapter(BaseScraper):
             max_min = 0
         timeout_subproceso = max(SUBPROCESS_TIMEOUT, int(max_min * 60) + 120) if self.is_wordpress else SUBPROCESS_TIMEOUT
 
+        self._salida_script = ""
         try:
             result = subprocess.run(
                 cmd,
@@ -160,6 +175,7 @@ class LegacyScraperAdapter(BaseScraper):
                 timeout=timeout_subproceso,
                 env=_env,
             )
+            self._salida_script = self._resumir_salida(result.stdout, result.stderr, _env)
 
             if result.returncode != 0:
                 # Esperado: scripts con `from google.colab import files` fallan
@@ -175,11 +191,32 @@ class LegacyScraperAdapter(BaseScraper):
             if result.stdout:
                 self.logger.debug(f"'{self.SOURCE_NAME}' stdout: {result.stdout.strip()[-1000:]}")
 
-        except subprocess.TimeoutExpired:
+        except subprocess.TimeoutExpired as e:
+            self._salida_script = self._resumir_salida(e.stdout, e.stderr, _env)
             self.logger.warning(
                 f"'{self.SOURCE_NAME}' excedió el timeout de {timeout_subproceso}s. "
                 "Se intentará leer el CSV ya escrito en disco hasta el momento."
             )
+
+    @staticmethod
+    def _resumir_salida(stdout, stderr, env) -> str:
+        """
+        Últimas líneas de stdout y stderr del script, para adjuntarlas al error:
+        ahí está el motivo (HTTP 403, timeout, API inexistente) cuando no deja datos.
+        """
+        partes = []
+        for nombre, texto in (("stdout", stdout), ("stderr", stderr)):
+            if isinstance(texto, bytes):   # TimeoutExpired entrega bytes
+                texto = texto.decode("utf-8", errors="replace")
+            texto = (texto or "").strip()
+            if not texto:
+                continue
+            for variable, valor in env.items():
+                if len(valor) >= 6 and any(m in variable.upper() for m in _ENV_SENSIBLE):
+                    texto = texto.replace(valor, "***")
+            cola = "\n".join(texto.splitlines()[-_SALIDA_MAX_LINEAS:])
+            partes.append(f"\n--- {nombre} del script (final) ---\n{cola[-_SALIDA_MAX_CHARS:]}")
+        return "".join(partes)
 
     # ------------------------------------------------------------------
     # Paso 2 — localizar el CSV escrito por el script legacy

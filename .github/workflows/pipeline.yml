@@ -79,13 +79,19 @@ jobs:
             --skip-health \
             ${{ github.event.inputs.test_mode == 'true' && '--test' || '' }}
 
+      - name: Enviar a PostgreSQL
+        if: ${{ always() && github.event.inputs.test_mode != 'true' }}
+        env:
+          N8N_WEBHOOK_URL: ${{ secrets.N8N_WEBHOOK_URL }}
+          N8N_WEBHOOK_TOKEN: ${{ secrets.N8N_WEBHOOK_TOKEN }}
+        run: python enviar_grupo.py enviar --grupo 1
+
+      # El repositorio es público: aquí solo van conteos y estados, nunca texto de notas.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: output-grupo-1
-          path: |
-            output/*.csv
-            logs/*.json
+          name: reporte-grupo-1
+          path: logs/*.json
           retention-days: 7
 
   # ─────────────────────────────────────────────────────────────────
@@ -142,13 +148,19 @@ jobs:
             --skip-health \
             ${{ github.event.inputs.test_mode == 'true' && '--test' || '' }}
 
+      - name: Enviar a PostgreSQL
+        if: ${{ always() && github.event.inputs.test_mode != 'true' }}
+        env:
+          N8N_WEBHOOK_URL: ${{ secrets.N8N_WEBHOOK_URL }}
+          N8N_WEBHOOK_TOKEN: ${{ secrets.N8N_WEBHOOK_TOKEN }}
+        run: python enviar_grupo.py enviar --grupo 2
+
+      # El repositorio es público: aquí solo van conteos y estados, nunca texto de notas.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: output-grupo-2
-          path: |
-            output/*.csv
-            logs/*.json
+          name: reporte-grupo-2
+          path: logs/*.json
           retention-days: 7
 
   # ─────────────────────────────────────────────────────────────────
@@ -206,13 +218,19 @@ jobs:
             --skip-health \
             ${{ github.event.inputs.test_mode == 'true' && '--test' || '' }}
 
+      - name: Enviar a PostgreSQL
+        if: ${{ always() && github.event.inputs.test_mode != 'true' }}
+        env:
+          N8N_WEBHOOK_URL: ${{ secrets.N8N_WEBHOOK_URL }}
+          N8N_WEBHOOK_TOKEN: ${{ secrets.N8N_WEBHOOK_TOKEN }}
+        run: python enviar_grupo.py enviar --grupo 3
+
+      # El repositorio es público: aquí solo van conteos y estados, nunca texto de notas.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: output-grupo-3
-          path: |
-            output/*.csv
-            logs/*.json
+          name: reporte-grupo-3
+          path: logs/*.json
           retention-days: 7
 
   # ─────────────────────────────────────────────────────────────────
@@ -269,13 +287,19 @@ jobs:
             --skip-health \
             ${{ github.event.inputs.test_mode == 'true' && '--test' || '' }}
 
+      - name: Enviar a PostgreSQL
+        if: ${{ always() && github.event.inputs.test_mode != 'true' }}
+        env:
+          N8N_WEBHOOK_URL: ${{ secrets.N8N_WEBHOOK_URL }}
+          N8N_WEBHOOK_TOKEN: ${{ secrets.N8N_WEBHOOK_TOKEN }}
+        run: python enviar_grupo.py enviar --grupo 4
+
+      # El repositorio es público: aquí solo van conteos y estados, nunca texto de notas.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: output-grupo-4
-          path: |
-            output/*.csv
-            logs/*.json
+          name: reporte-grupo-4
+          path: logs/*.json
           retention-days: 7
 
   # ─────────────────────────────────────────────────────────────────
@@ -319,13 +343,19 @@ jobs:
             --skip-health \
             ${{ github.event.inputs.test_mode == 'true' && '--test' || '' }}
 
+      - name: Enviar a PostgreSQL
+        if: ${{ always() && github.event.inputs.test_mode != 'true' }}
+        env:
+          N8N_WEBHOOK_URL: ${{ secrets.N8N_WEBHOOK_URL }}
+          N8N_WEBHOOK_TOKEN: ${{ secrets.N8N_WEBHOOK_TOKEN }}
+        run: python enviar_grupo.py enviar --grupo 5
+
+      # El repositorio es público: aquí solo van conteos y estados, nunca texto de notas.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: output-grupo-5
-          path: |
-            output/*.csv
-            logs/*.json
+          name: reporte-grupo-5
+          path: logs/*.json
           retention-days: 7
 
   # ─────────────────────────────────────────────────────────────────
@@ -361,13 +391,19 @@ jobs:
             --skip-health \
             ${{ github.event.inputs.test_mode == 'true' && '--test' || '' }}
 
+      - name: Enviar a PostgreSQL
+        if: ${{ always() && github.event.inputs.test_mode != 'true' }}
+        env:
+          N8N_WEBHOOK_URL: ${{ secrets.N8N_WEBHOOK_URL }}
+          N8N_WEBHOOK_TOKEN: ${{ secrets.N8N_WEBHOOK_TOKEN }}
+        run: python enviar_grupo.py enviar --grupo 6
+
+      # El repositorio es público: aquí solo van conteos y estados, nunca texto de notas.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: output-grupo-6
-          path: |
-            output/*.csv
-            logs/*.json
+          name: reporte-grupo-6
+          path: logs/*.json
           retention-days: 7
 
   # ─────────────────────────────────────────────────────────────────
@@ -402,13 +438,19 @@ jobs:
             --skip-health \
             ${{ github.event.inputs.test_mode == 'true' && '--test' || '' }}
 
+      - name: Enviar a PostgreSQL
+        if: ${{ always() && github.event.inputs.test_mode != 'true' }}
+        env:
+          N8N_WEBHOOK_URL: ${{ secrets.N8N_WEBHOOK_URL }}
+          N8N_WEBHOOK_TOKEN: ${{ secrets.N8N_WEBHOOK_TOKEN }}
+        run: python enviar_grupo.py enviar --grupo 7
+
+      # El repositorio es público: aquí solo van conteos y estados, nunca texto de notas.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: output-grupo-7
-          path: |
-            output/*.csv
-            logs/*.json
+          name: reporte-grupo-7
+          path: logs/*.json
           retention-days: 7
 
   # ─────────────────────────────────────────────────────────────────
@@ -450,20 +492,26 @@ jobs:
             --skip-health \
             ${{ github.event.inputs.test_mode == 'true' && '--test' || '' }}
 
+      - name: Enviar a PostgreSQL
+        if: ${{ always() && github.event.inputs.test_mode != 'true' }}
+        env:
+          N8N_WEBHOOK_URL: ${{ secrets.N8N_WEBHOOK_URL }}
+          N8N_WEBHOOK_TOKEN: ${{ secrets.N8N_WEBHOOK_TOKEN }}
+        run: python enviar_grupo.py enviar --grupo 8
+
+      # El repositorio es público: aquí solo van conteos y estados, nunca texto de notas.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: output-grupo-8
-          path: |
-            output/*.csv
-            logs/*.json
+          name: reporte-grupo-8
+          path: logs/*.json
           retention-days: 7
 
   # ─────────────────────────────────────────────────────────────────
-  # CONSOLIDAR — Une todos los CSVs y actualiza el corpus maestro
+  # CARGA — Suma los reportes de envío de cada grupo
   # ─────────────────────────────────────────────────────────────────
   consolidar_corpus:
-    name: 'Consolidar corpus maestro'
+    name: 'Verificar carga a PostgreSQL'
     runs-on: ubuntu-24.04
     needs:
       - grupo_1_rapidos
@@ -474,8 +522,8 @@ jobs:
       - grupo_6_legacy_colab_1
       - grupo_7_legacy_colab_2
       - grupo_8_firecrawl
-    # Una corrida manual con test_mode=true solo recolecta (los CSV quedan como artefacto de cada grupo):
-    # no consolida ni carga nada a PostgreSQL. Las corridas programadas no traen esa entrada y consolidan igual.
+    # Una corrida manual con test_mode=true solo recolecta: no envía nada a PostgreSQL.
+    # Las corridas programadas no traen esa entrada y cargan igual.
     if: ${{ always() && github.event.inputs.test_mode != 'true' }}
 
     steps:
@@ -489,91 +537,28 @@ jobs:
       - name: Instalar dependencias
         run: pip install pandas requests
 
-      - name: Restaurar corpus previo (cache)
-        id: corpus-cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            corpus/
-            contingencia/
-          key: corpus-${{ runner.os }}-${{ github.run_id }}
-          restore-keys: corpus-${{ runner.os }}-
-
-      - name: Descargar outputs de todos los grupos
+      - name: Descargar reportes de todos los grupos
         uses: actions/download-artifact@v4
         with:
+          pattern: reporte-grupo-*
           path: artifacts/
 
-      - name: Mover CSVs a output/
-        run: |
-          mkdir -p output/
-          find artifacts/ -name "*.csv" ! -name "*discarded*" ! -name "*backup*" -exec cp {} output/ \;
-          echo "CSVs disponibles: $(ls output/*.csv 2>/dev/null | wc -l)"
-          ls output/*.csv 2>/dev/null || echo "Sin CSVs"
+      - name: Verificar la carga
+        run: python enviar_grupo.py resumen --carpeta artifacts/
 
-      # SCRUM-29: la variable del repo ESCRIBIR_CSV=false apaga la escritura del corpus
-      # a CSV (PostgreSQL queda como única fuente). Sin la variable, todo sigue igual.
-      - name: Construir o actualizar corpus
-        env:
-          N8N_WEBHOOK_URL: ${{ secrets.N8N_WEBHOOK_URL }}
-          N8N_WEBHOOK_TOKEN: ${{ secrets.N8N_WEBHOOK_TOKEN }}
-          ESCRIBIR_CSV: ${{ vars.ESCRIBIR_CSV || 'true' }}
-        run: |
-          mkdir -p corpus/ contingencia/
-          if compgen -G "corpus/corpus_observatorio_v*.csv" > /dev/null; then
-            echo "Corpus previo encontrado — ejecutando actualizador incremental"
-            python corpus_updater.py \
-              --output output/ \
-              --corpus corpus/
-          else
-            echo "Sin corpus previo — construyendo corpus desde cero"
-            python corpus_builder.py \
-              --output output/ \
-              --corpus corpus/
-          fi
-
-      # SCRUM-28: lo que esta corrida dejó en el corpus CSV debe estar también en PostgreSQL.
-      # Una desviación deja el job en rojo (ver el último paso); el detalle va al resumen del run.
-      - name: Verificar escritura dual CSV + PostgreSQL
-        id: verif
-        continue-on-error: true
-        env:
-          N8N_URLS_CONOCIDAS_URL: ${{ secrets.N8N_URLS_CONOCIDAS_URL }}
-          N8N_WEBHOOK_TOKEN: ${{ secrets.N8N_WEBHOOK_TOKEN }}
-          ESCRIBIR_CSV: ${{ vars.ESCRIBIR_CSV || 'true' }}
-        run: python verificar_escritura_dual.py --output output/ --corpus corpus/ --salida logs/
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: corpus-maestro
-          path: corpus/
-          retention-days: 30
-
-      - name: Limpiar CSVs individuales de output/
-        run: |
-          csv_count=$(ls output/*.csv 2>/dev/null | wc -l)
-          rm -f output/*.csv
-          echo "CSVs eliminados: $csv_count (datos ya consolidados en corpus/)"
-
-      - name: Consolidar reportes de ejecución
+      - name: Juntar reportes de ejecución
         if: always()
         run: |
           mkdir -p logs/
-          find artifacts/ -name "pipeline_report_*.json" -exec cp {} logs/ \;
-          echo "Reportes consolidados: $(ls logs/pipeline_report_*.json 2>/dev/null | wc -l)"
+          find artifacts/ -name "*.json" -exec cp {} logs/ \;
+          echo "Reportes juntados: $(ls logs/*.json 2>/dev/null | wc -l)"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: reporte-ejecucion
-          path: logs/
+          path: logs/*.json
           retention-days: 7
-
-      - name: Fallar si la escritura dual se desvió
-        if: steps.verif.outcome == 'failure'
-        run: |
-          echo "::error::Desviación entre el corpus CSV y PostgreSQL: ver el resumen de este run"
-          exit 1
 
   # ─────────────────────────────────────────────────────────────────
   # LIMPIEZA — Elimina workflow runs con más de 7 días

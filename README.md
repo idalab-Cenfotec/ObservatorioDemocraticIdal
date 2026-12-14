@@ -288,6 +288,10 @@ Si una fecha no se puede interpretar (por ejemplo `Sin fecha`) se usa `scraping_
 
 # Consolidar el Corpus (Fase 1)
 
+> El pipeline ya no sube notas a GitHub (el repositorio es público): cada grupo las envía a PostgreSQL con
+> `enviar_grupo.py` y solo publica conteos. No hay artefacto `corpus-maestro`; para analizar el corpus se
+> exporta desde la base (ver `docs/SCRUM-29_apagado_csv.md`, sección 5b). Lo de abajo sirve para archivos ya descargados.
+
 Las versiones diarias del pipeline (`corpus_observatorio_v{N}_{YYYYMMDD}.csv`) **no son acumulativas**, así que
 el corpus completo es la unión de todas más el corpus base histórico. `corpus_consolidator.py` la reconstruye,
 sin repetir artículos, y le aplica `output_cleaner.py --fix`:

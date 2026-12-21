@@ -169,6 +169,86 @@ def cargar_urls_conocidas(source):
         return None
 
 
+# Cabeceras que se registran al diagnosticar la sonda (lista blanca; nunca cookies ni cuerpo).
+_CABECERAS_SONDA = ("Server", "CF-RAY", "Retry-After", "Content-Type", "Content-Length")
+# Palabras con las que pipeline_runner._classify_error clasifica el error: un valor de cabecera no debe
+# poder reclasificar (p. ej. un Server "mod_ssl" en un 403 no debe convertirlo en error SSL).
+_PALABRAS_CLASIFICADOR = re.compile(
+    r"timeout|timed out|connection|dns|ssl|certificate|import|attribute|playwright|permission|"
+    r"access is denied|memory|rate limit|forbidden|zerodivision|index|key|429|403|404",
+    re.IGNORECASE)
+
+
+def _cabeceras_sonda(r):
+    """Cabeceras de lista blanca presentes en la respuesta, con el valor saneado y truncado."""
+    partes = []
+    for nombre in _CABECERAS_SONDA:
+        valor = r.headers.get(nombre)
+        if valor is None:
+            continue
+        valor = re.sub(r"[^A-Za-z0-9 ._/;=,:()+-]", "", str(valor))[:40]
+        valor = _PALABRAS_CLASIFICADOR.sub("#", valor)
+        partes.append(f"{nombre}={valor}")
+    return " ".join(partes)
+
+
+def _rango_tamano(n):
+    """Tamaño del cuerpo en un rango fijo ('<1KB', '1-10KB', '>10KB'). Nunca el número exacto: unos
+    dígitos como 14290 contienen '429' y reclasificarían el error en pipeline_runner._classify_error."""
+    if n < 1024:
+        return "<1KB"
+    if n <= 10 * 1024:
+        return "1-10KB"
+    return ">10KB"
+
+
+def _probe_is_wp_json(session, url, log=log_msg, sleep=time.sleep, motivo=None):
+    """True solo si la URL responde 200 con una lista JSON (API REST de WordPress activa).
+
+    Registra cada intento sin cuerpo ni cookies. Si se pasa un dict en `motivo`, deja en
+    motivo["ultimo"] el último motivo de fallo (texto corto, sin valores de cabeceras).
+    """
+    def _anotar(texto):
+        if motivo is not None:
+            motivo["ultimo"] = texto
+
+    for attempt in range(4):
+        pre = f"   [probe {attempt+1}/4]"
+        r = None
+        try:
+            r = session.get(url, timeout=15, verify=False)
+            if r.status_code in (429, 503):
+                # Límite de frecuencia del hosting (p. ej. elcolectivo506): esperar y reintentar
+                log(f"{pre} HTTP {r.status_code}, esperando 20s... {_cabeceras_sonda(r)}".rstrip())
+                _anotar(f"HTTP {r.status_code}")
+                sleep(20)
+                continue
+            if r.status_code != 200:
+                log(f"{pre} HTTP {r.status_code} {_cabeceras_sonda(r)}".rstrip())
+                _anotar(f"HTTP {r.status_code}")
+                return False
+            if not r.content:
+                log(f"{pre} HTTP 200 cuerpo vacío")
+                _anotar("HTTP 200 cuerpo vacío")
+                sleep(3)
+                continue
+            data = r.json()
+            if not isinstance(data, list):
+                log(f"{pre} HTTP 200 JSON no es lista (tipo {type(data).__name__})")
+                _anotar("HTTP 200 JSON no es lista")
+            return isinstance(data, list)
+        except ValueError:
+            log(f"{pre} HTTP 200 respuesta no es JSON (tamaño {_rango_tamano(len(r.content) if r is not None else 0)})")
+            _anotar("HTTP 200 respuesta no es JSON")
+            sleep(3)
+            continue
+        except Exception as e:
+            log(f"{pre} excepción {type(e).__name__}")
+            _anotar(f"excepción {type(e).__name__}")
+            return False
+    return False
+
+
 def procesar_sitio(site_dict, max_pages=None):
     base_url = site_dict["url"]
     name = site_dict["name"]
@@ -206,38 +286,18 @@ def procesar_sitio(site_dict, max_pages=None):
     # Auto-detect API route: modern /wp-json/ or legacy /?rest_route=
     legacy_mode = False
 
-    def _probe_is_wp_json(url):
-        for attempt in range(4):
-            try:
-                r = session.get(url, timeout=15, verify=False)
-                if r.status_code in (429, 503):
-                    # Límite de frecuencia del hosting (p. ej. elcolectivo506): esperar y reintentar
-                    log_msg(f"   [probe {attempt+1}/4] HTTP {r.status_code}, esperando 20s...")
-                    time.sleep(20)
-                    continue
-                if r.status_code != 200:
-                    return False
-                if not r.content:
-                    time.sleep(3)
-                    continue
-                data = r.json()
-                return isinstance(data, list)
-            except ValueError:
-                time.sleep(3)
-                continue
-            except Exception:
-                return False
-        return False
-
     probe_modern = f"{base_url}/wp-json/wp/v2/posts?per_page=1"
     probe_legacy = f"{base_url}/?rest_route=/wp/v2/posts&per_page=1"
-    if _probe_is_wp_json(probe_modern):
+    motivo_moderna, motivo_legada = {}, {}
+    if _probe_is_wp_json(session, probe_modern, motivo=motivo_moderna):
         legacy_mode = False
         log_msg(f"-> API mode: /wp-json/ (moderno)")
-    elif _probe_is_wp_json(probe_legacy):
+    elif _probe_is_wp_json(session, probe_legacy, motivo=motivo_legada):
         legacy_mode = True
         log_msg(f"-> API mode: /?rest_route= (legado)")
     else:
+        log_msg(f"-> Sonda: moderna={motivo_moderna.get('ultimo', 'sin dato')}, "
+                f"legada={motivo_legada.get('ultimo', 'sin dato')}")
         log_msg(f"-> No se encontro API WordPress activa. Abortando.")
         return
 

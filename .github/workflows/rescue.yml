@@ -27,7 +27,7 @@ on:
         required: false
         default: ''
       cargar_a_postgres:
-        description: 'Cargar lo recolectado a PostgreSQL vía N8N al terminar (true/false); si no, solo queda el artefacto'
+        description: 'Cargar lo recolectado a PostgreSQL vía N8N al terminar (true/false); los CSV no se suben a GitHub (repositorio público); con false lo recolectado no se conserva, el artefacto solo lleva reportes'
         required: false
         default: 'false'
 
@@ -98,11 +98,15 @@ jobs:
           N8N_WEBHOOK_TOKEN: ${{ secrets.N8N_WEBHOOK_TOKEN }}
         run: python cargar_csv_a_postgres.py "output/*.csv"
 
+      # Aviso visible: sin carga a PostgreSQL, lo recolectado se pierde al terminar el job (los CSV no se suben).
+      - name: Aviso — lo recolectado no se conserva
+        if: ${{ always() && github.event.inputs.cargar_a_postgres != 'true' }}
+        run: echo "::warning::cargar_a_postgres=false. Los CSV no se suben a GitHub (repositorio público), así que lo recolectado en esta corrida NO se conserva. Repetir con cargar_a_postgres=true para guardarlo en la base."
+
+      # El repositorio es público: aquí solo van conteos y estados, nunca texto de notas.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: rescue-${{ github.event.inputs.label }}
-          path: |
-            output/*.csv
-            logs/*.json
+          path: logs/*.json
           retention-days: 7

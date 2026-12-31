@@ -1,5 +1,6 @@
 """Ningún texto de nota debe subirse a GitHub (repositorio público)."""
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,7 +8,8 @@ from unittest import mock
 
 import enviar_grupo
 
-FLUJO = Path(__file__).resolve().parent.parent / ".github" / "workflows" / "pipeline.yml"
+FLUJOS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+FLUJO = FLUJOS / "pipeline.yml"
 CABECERA = "source|url|title|publication_date|scraping_date|section|full_text|language\n"
 TEXTO = "Cuerpo de la nota que nunca debe salir en un reporte. " * 10
 
@@ -23,7 +25,7 @@ class FlujoTest(unittest.TestCase):
 
     def test_solo_se_suben_reportes_json(self):
         pasos = self.flujo.split("actions/upload-artifact@")[1:]
-        self.assertEqual(len(pasos), 9)
+        self.assertEqual(len(pasos), 9)   # conteo exacto: borrar o agregar una subida obliga a revisar
         for paso in pasos:
             self.assertIn("path: logs/*.json", paso.split("retention-days")[0])
 
@@ -36,6 +38,51 @@ class FlujoTest(unittest.TestCase):
             self.assertIn(f"enviar_grupo.py enviar --grupo {n}\n", self.flujo)
         self.assertEqual(self.flujo.count("- name: Enviar a PostgreSQL\n"
                                           "        if: ${{ always() && github.event.inputs.test_mode != 'true' }}"), 8)
+
+
+class TodosLosFlujosTest(unittest.TestCase):
+    """Ningún workflow (pipeline, rescate, los que se agreguen) puede subir texto de notas."""
+
+    def setUp(self):
+        self.archivos = sorted(FLUJOS.glob("*.yml")) + sorted(FLUJOS.glob("*.yaml"))
+        self.assertIn("rescue.yml", [a.name for a in self.archivos])
+
+    def pasos(self, uso):
+        for archivo in self.archivos:
+            for paso in archivo.read_text(encoding="utf-8").split(uso)[1:]:
+                yield archivo.name, paso
+
+    def test_todo_upload_artifact_sube_solo_reportes_json(self):
+        subidas = {}
+        for nombre, paso in self.pasos("actions/upload-artifact@"):
+            subidas[nombre] = subidas.get(nombre, 0) + 1
+            bloque = paso.split("retention-days")[0]
+            rutas = re.findall(r"^\s*path:\s*(.*)$", bloque, re.MULTILINE)
+            self.assertEqual(rutas, ["logs/*.json"], nombre)
+            self.assertNotIn("output/", bloque, nombre)
+        # Conteos exactos por workflow: un paso borrado o agregado hace fallar la prueba.
+        self.assertEqual(subidas, {"pipeline.yml": 9, "rescue.yml": 1})
+
+    def test_el_rescate_avisa_que_sin_carga_no_se_conserva(self):
+        texto = (FLUJOS / "rescue.yml").read_text(encoding="utf-8")
+        self.assertIn("cargar_a_postgres != 'true'", texto)
+        self.assertIn("NO se conserva", texto)
+        self.assertIn("con false lo recolectado no se conserva", texto)
+
+    def test_toda_cache_guarda_solo_el_navegador(self):
+        for nombre, paso in self.pasos("actions/cache@"):
+            rutas = re.findall(r"^\s*path:\s*(.*)$", paso.split("key:")[0], re.MULTILINE)
+            self.assertEqual(rutas, ["~/.cache/ms-playwright"], nombre)
+
+    def test_ningun_path_menciona_output(self):
+        for archivo in self.archivos:
+            for linea in archivo.read_text(encoding="utf-8").splitlines():
+                if linea.strip().startswith(("path:", "- output")):
+                    self.assertNotIn("output/", linea, archivo.name)
+
+    def test_el_rescate_carga_desde_output_en_el_mismo_job(self):
+        texto = (FLUJOS / "rescue.yml").read_text(encoding="utf-8")
+        self.assertIn('python cargar_csv_a_postgres.py "output/*.csv"', texto)
 
 
 class EnvioTest(unittest.TestCase):

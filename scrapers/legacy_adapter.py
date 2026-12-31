@@ -7,6 +7,7 @@ y lo retorna al pipeline sin modificar ningún scraper existente.
 """
 
 import os
+import re
 import sys
 import glob
 import time
@@ -25,9 +26,18 @@ OBSERVATORIO_SCRIPT = os.path.join(PROJECT_ROOT, "scrapers", "observatorio_democ
 SUBPROCESS_TIMEOUT = 600
 TEST_MODE_LIMIT = 20
 
-# Cuánto de la salida del script se adjunta al error cuando no deja datos.
+# Qué se adjunta al error cuando el script no deja datos. El repositorio es público y los reportes
+# se suben como artefacto. De la salida del script solo pasan las líneas que EMPIEZAN con uno de los
+# prefijos de diagnóstico de abajo, recortadas a 80 caracteres y como máximo 15. Es una reducción de
+# riesgo, no una garantía: una línea de texto de nota que empiece con uno de esos prefijos pasaría
+# (recortada). Por eso los scripts no deben imprimir texto de notas en líneas que empiecen así.
 _SALIDA_MAX_LINEAS = 15
-_SALIDA_MAX_CHARS = 1500
+_LINEA_MAX_CHARS = 80
+_PREFIJOS_DIAGNOSTICO = re.compile(
+    r"^(?:->\s*)?(?:Sonda:|\[probe|HTTP\s*[45]\d\d|No se encontro API|Abortando|timeout)",
+    re.IGNORECASE,
+)
+_MARCA_TEXTO_NOTA = "\U0001F4C4"   # el script marca con este emoji las líneas que imprimen el cuerpo de una nota
 # Variables de entorno cuyo valor no debe aparecer en errores, logs ni artefactos.
 _ENV_SENSIBLE = ("N8N_", "TOKEN", "KEY", "SECRET", "PASSWORD")
 
@@ -175,7 +185,8 @@ class LegacyScraperAdapter(BaseScraper):
                 timeout=timeout_subproceso,
                 env=_env,
             )
-            self._salida_script = self._resumir_salida(result.stdout, result.stderr, _env)
+            self._salida_script = self._resumir_salida(
+                result.stdout, result.stderr, _env, codigo=result.returncode)
 
             if result.returncode != 0:
                 # Esperado: scripts con `from google.colab import files` fallan
@@ -183,40 +194,52 @@ class LegacyScraperAdapter(BaseScraper):
                 self.logger.warning(
                     f"'{self.SOURCE_NAME}' subprocess terminó con código "
                     f"{result.returncode} (puede ser normal si el script usa "
-                    f"google.colab). stderr: {(result.stderr or '').strip()[-1000:]}"
+                    f"google.colab).{self._salida_script}"
                 )
             else:
                 self.logger.info(f"'{self.SOURCE_NAME}' subprocess finalizado correctamente.")
 
-            if result.stdout:
-                self.logger.debug(f"'{self.SOURCE_NAME}' stdout: {result.stdout.strip()[-1000:]}")
+            # La salida completa del script no se publica en logs ni consola: puede traer texto de notas.
 
         except subprocess.TimeoutExpired as e:
-            self._salida_script = self._resumir_salida(e.stdout, e.stderr, _env)
+            self._salida_script = self._resumir_salida(
+                e.stdout, e.stderr, _env, timeout=timeout_subproceso)
             self.logger.warning(
                 f"'{self.SOURCE_NAME}' excedió el timeout de {timeout_subproceso}s. "
                 "Se intentará leer el CSV ya escrito en disco hasta el momento."
             )
 
     @staticmethod
-    def _resumir_salida(stdout, stderr, env) -> str:
+    def _resumir_salida(stdout, stderr, env, codigo=None, timeout=None) -> str:
         """
-        Últimas líneas de stdout y stderr del script, para adjuntarlas al error:
-        ahí está el motivo (HTTP 403, timeout, API inexistente) cuando no deja datos.
+        Resumen para adjuntar al error cuando el script no deja datos: código de salida o timeout y,
+        de stdout/stderr, SOLO las líneas que empiezan con un prefijo de diagnóstico (Sonda:, [probe,
+        HTTP 4xx/5xx, No se encontro API, Abortando, timeout), recortadas a 80 caracteres. Las demás
+        no se incluyen: pueden ser texto de notas y el reporte se sube a un repo público. Es una
+        reducción de riesgo, no una garantía (ver el comentario de _PREFIJOS_DIAGNOSTICO).
         """
         partes = []
-        for nombre, texto in (("stdout", stdout), ("stderr", stderr)):
+        if timeout is not None:
+            partes.append(f"timeout: el script excedió {timeout}s")
+        if codigo is not None:
+            partes.append(f"código de salida: {codigo}")
+        lineas = []
+        for texto in (stdout, stderr):
             if isinstance(texto, bytes):   # TimeoutExpired entrega bytes
                 texto = texto.decode("utf-8", errors="replace")
-            texto = (texto or "").strip()
-            if not texto:
-                continue
+            texto = texto or ""
             for variable, valor in env.items():
                 if len(valor) >= 6 and any(m in variable.upper() for m in _ENV_SENSIBLE):
                     texto = texto.replace(valor, "***")
-            cola = "\n".join(texto.splitlines()[-_SALIDA_MAX_LINEAS:])
-            partes.append(f"\n--- {nombre} del script (final) ---\n{cola[-_SALIDA_MAX_CHARS:]}")
-        return "".join(partes)
+            for linea in texto.splitlines():
+                linea = linea.strip()
+                if (linea and _MARCA_TEXTO_NOTA not in linea
+                        and _PREFIJOS_DIAGNOSTICO.match(linea)):
+                    lineas.append(linea[:_LINEA_MAX_CHARS])
+        resumen = f" [{'; '.join(partes)}]" if partes else ""
+        if lineas:
+            resumen += "\n--- líneas de diagnóstico del script ---\n" + "\n".join(lineas[-_SALIDA_MAX_LINEAS:])
+        return resumen
 
     # ------------------------------------------------------------------
     # Paso 2 — localizar el CSV escrito por el script legacy
